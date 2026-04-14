@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice Recipe Assistant</title>
+
+  <style>
+    :root {
+      /* Warm kitchen palette */
+      --bg: #eee3cf;
+      --panel: #dacdbc;
+      --card: #f7f1e6;
+      --accent: #3b7a57;
+      --accent-soft: #e3efe8;
+      --text: #2a2a2a;
+      --muted: #6b6b6b;
+      --danger: #b54b4b;
+      --shadow: rgba(0,0,0,0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    header {
+      padding: 1.2rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      border-bottom: 1px solid #c7b8a3;
+      background: rgba(255,255,255,0.25);
+      backdrop-filter: blur(8px);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: 0.2px;
+    }
+
+    .top-controls {
+      display: flex;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    input {
+      padding: 0.7rem 0.9rem;
+      border-radius: 14px;
+      border: 1px solid #c7b8a3;
+      outline: none;
+      min-width: 240px;
+      font-size: 1rem;
+      background: var(--card);
+    }
+
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(59, 122, 87, 0.18);
+    }
+
+    button {
+      border: none;
+      padding: 0.72rem 1rem;
+      border-radius: 16px;
+      cursor: pointer;
+      font-weight: 700;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+      font-size: 0.95rem;
+    }
+
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(0px); }
+
+    .btn-accent {
+      background: var(--accent);
+      color: white;
+    }
+
+    .btn-soft {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: white;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 1.8rem 1.2rem;
+      display: grid;
+      gap: 1.2rem;
+    }
+
+    /* HCI: System Status Banner */
+    .status-banner {
+      background: var(--panel);
+      border-radius: 18px;
+      padding: 1rem 1.2rem;
+      box-shadow: 0 10px 20px var(--shadow);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .status-left {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .status-title {
+      font-weight: 800;
+      font-size: 1rem;
+    }
+
+    .status-sub {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    /* Mic indicator */
+    .mic-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.55rem 0.9rem;
+      border-radius: 999px;
+      font-weight: 800;
+      background: rgba(255,255,255,0.35);
+      border: 1px solid rgba(0,0,0,0.05);
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #999;
+      box-shadow: 0 0 0 0 rgba(0,0,0,0);
+      transition: 0.2s ease;
+    }
+
+    .dot.listening {
+      background: #2ecc71;
+      box-shadow: 0 0 10px rgba(46, 204, 113, 0.65);
+    }
+
+    .dot.speaking {
+      background: #f39c12;
+      box-shadow: 0 0 10px rgba(243, 156, 18, 0.6);
+    }
+
+    .dot.off {
+      background: #999;
+    }
+
+    /* Recipe Card */
+    .recipe-card {
+      background: var(--card);
+      border-radius: 22px;
+      padding: 1.6rem;
+      box-shadow: 0 14px 26px var(--shadow);
+    }
+
+    .recipe-title {
+      font-size: 1.4rem;
+      font-weight: 900;
+      margin-bottom: 0.25rem;
+      text-align: center;
+    }
+
+    .recipe-meta {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 1.2rem;
+    }
+
+    .step-box {
+      background: rgba(255,255,255,0.5);
+      border-radius: 18px;
+      padding: 1.2rem;
+      border: 1px solid rgba(0,0,0,0.05);
+    }
+
+    .step-number {
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      color: var(--accent);
+      text-transform: uppercase;
+      font-size: 0.85rem;
+      margin-bottom: 0.6rem;
+    }
+
+    /* HCI: big readable step text */
+    .step-text {
+      font-size: 1.25rem;
+      line-height: 1.75;
+      font-weight: 650;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.8rem;
+      margin-top: 1.1rem;
+    }
+
+    .controls .wide {
+      grid-column: span 2;
+    }
+
+    /* HCI: Command help */
+    .hint {
+      margin-top: 1.2rem;
+      padding: 1rem;
+      border-radius: 18px;
+      background: rgba(59, 122, 87, 0.08);
+      border: 1px dashed rgba(59, 122, 87, 0.25);
+      color: #2d4b3a;
+      font-size: 0.92rem;
+      line-height: 1.6;
+    }
+
+    .hint b {
+      color: var(--accent);
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 0.5rem 0 1.5rem;
+    }
+
+    @media (max-width: 620px) {
+      input { min-width: 100%; }
+      .controls { grid-template-columns: 1fr; }
+      .controls .wide { grid-column: span 1; }
+      .step-text { font-size: 1.15rem; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <h1>🍳 Voice Recipe Assistant</h1>
+
+    <div class="top-controls">
+      <input id="searchInput" type="text" placeholder="Search recipe (example: pasta, chicken, soup)" />
+      <button class="btn-accent" onclick="searchRecipe()">Search</button>
+      <button class="btn-soft" onclick="toggleVoice()">🎤 Voice</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- HCI: System Status -->
+    <div class="status-banner">
+      <div class="status-left">
+        <div class="status-title" id="statusTitle">Ready</div>
+        <div class="status-sub" id="statusSub">Type a recipe name or say: “load pasta”.</div>
+      </div>
+
+      <div class="mic-indicator">
+        <span id="micDot" class="dot off"></span>
+        <span id="micText">Voice OFF</span>
+      </div>
+    </div>
+
+    <!-- Recipe -->
+    <div class="recipe-card">
+      <div class="recipe-title" id="recipeTitle">No recipe loaded</div>
+      <div class="recipe-meta" id="recipeMeta">Start by searching a recipe.</div>
+
+      <div class="step-box">
+        <div class="step-number" id="stepNumber">Step —</div>
+        <div class="step-text" id="stepText">Waiting for recipe...</div>
+      </div>
+
+      <!-- Controls -->
+      <div class="controls">
+        <button id="prevBtn" class="btn-soft" onclick="prevStep()" disabled>⬅ Previous</button>
+        <button id="nextBtn" class="btn-accent" onclick="nextStep()" disabled>Next ➡</button>
+        <button id="repeatBtn" class="btn-soft wide" onclick="repeatStep()" disabled>🔁 Repeat Step</button>
+        <button class="btn-danger wide" onclick="stopSpeaking()">🛑 Stop Speaking</button>
+      </div>
+
+      <!-- HCI: Recognition > Recall -->
+      <div class="hint">
+        <b>Try voice commands:</b><br>
+        • “load pasta” / “search biryani”<br>
+        • “next” • “previous” • “repeat” • “stop”<br><br>
+        <b>Tip:</b> Keep your phone a little away from the stove for better recognition.
+      </div>
+    </div>
+
+    <footer>
+      Designed using HCI: visibility, feedback, error prevention, and low cognitive load.
+    </footer>
+  </main>
+
+  <script>
+    // -----------------------------
+    // GLOBAL STATE
+    // -----------------------------
+    let currentRecipeName = "";
+    let currentSteps = [];
+    let currentStepIndex = 0;
+
+    // Speech Recognition
+    let recognition = null;
+    let voiceOn = false;
+    let isListening = false;
+
+    // Text-to-Speech
+    const synth = window.speechSynthesis;
+    let isSpeaking = false;
+
+    // -----------------------------
+    // UI HELPERS (HCI)
+    // -----------------------------
+    function setStatus(title, sub) {
+      document.getElementById("statusTitle").textContent = title;
+      document.getElementById("statusSub").textContent = sub;
+    }
+
+    function setMicUI(mode) {
+      // mode: "off" | "listening" | "speaking"
+      const dot = document.getElementById("micDot");
+      const text = document.getElementById("micText");
+
+      dot.classList.remove("off", "listening", "speaking");
+
+      if (mode === "off") {
+        dot.classList.add("off");
+        text.textContent = "Voice OFF";
+      }
+
+      if (mode === "listening") {
+        dot.classList.add("listening");
+        text.textContent = "Listening...";
+      }
+
+      if (mode === "speaking") {
+        dot.classList.add("speaking");
+        text.textContent = "Speaking...";
+      }
+    }
+
+    function enableControls(enabled) {
+      document.getElementById("prevBtn").disabled = !enabled;
+      document.getElementById("nextBtn").disabled = !enabled;
+      document.getElementById("repeatBtn").disabled = !enabled;
+    }
+
+    // -----------------------------
+    // STEP LOGIC
+    // -----------------------------
+    function updateStepUI() {
+      if (!currentSteps.length) return;
+
+      const stepNumber = currentStepIndex + 1;
+      const total = currentSteps.length;
+
+      document.getElementById("stepNumber").textContent = `Step ${stepNumber} of ${total}`;
+      document.getElementById("stepText").textContent = currentSteps[currentStepIndex];
+
+      // Auto speak step (hands-free)
+      speakText(`Step ${stepNumber}. ${currentSteps[currentStepIndex]}`);
+    }
+
+    function nextStep() {
+      if (!currentSteps.length) return;
+
+      if (currentStepIndex < currentSteps.length - 1) {
+        currentStepIndex++;
+        updateStepUI();
+      } else {
+        setStatus("Finished 🎉", "You reached the final step. Enjoy your meal!");
+        speakText("You have reached the final step. Enjoy your meal!");
+      }
+    }
+
+    function prevStep() {
+      if (!currentSteps.length) return;
+
+      if (currentStepIndex > 0) {
+        currentStepIndex--;
+        updateStepUI();
+      } else {
+        speakText("You are already at the first step.");
+      }
+    }
+
+    function repeatStep() {
+      if (!currentSteps.length) return;
+      updateStepUI();
+    }
+
+    // -----------------------------
+    // TEXT TO SPEECH
+    // -----------------------------
+    function speakText(text) {
+      if (!("speechSynthesis" in window)) {
+        setStatus("Not supported", "Speech output not supported in this browser.");
+        return;
+      }
+
+      // ✅ FIX: Stop recognition while speaking (prevents confusion)
+      if (voiceOn && recognition && isListening) {
+        try { recognition.stop(); } catch (e) {}
+      }
+
+      synth.cancel();
+      isSpeaking = true;
+
+      setMicUI("speaking");
+      setStatus("Speaking", "Reading the current step aloud.");
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 1;
+      utterance.pitch = 1;
+
+      utterance.onend = () => {
+        isSpeaking = false;
+
+        // ✅ FIX: Restart listening after speaking ends
+        if (voiceOn && recognition) {
+          setMicUI("listening");
+          setStatus("Listening", "Say: next, previous, repeat, stop.");
+          try { recognition.start(); } catch (e) {}
+        } else {
+          setMicUI("off");
+          setStatus("Ready", "Use buttons or turn on voice.");
+        }
+      };
+
+      utterance.onerror = () => {
+        isSpeaking = false;
+        setStatus("Speech error", "Could not speak. Try again.");
+      };
+
+      synth.speak(utterance);
+    }
+
+    function stopSpeaking() {
+      synth.cancel();
+      isSpeaking = false;
+
+      // ✅ FIX: If voice is ON, start listening immediately
+      if (voiceOn && recognition) {
+        setMicUI("listening");
+        setStatus("Listening", "Say: next, previous, repeat, stop.");
+        try { recognition.start(); } catch (e) {}
+      } else {
+        setMicUI("off");
+        setStatus("Ready", "Speech stopped.");
+      }
+    }
+
+    // -----------------------------
+    // API FETCH (TheMealDB)
+    // -----------------------------
+    async function fetchRecipeFromAPI(query) {
+      const url = `https://www.themealdb.com/api/json/v1/1/search.php?s=${encodeURIComponent(query)}`;
+      const res = await fetch(url);
+
+      if (!res.ok) throw new Error("API request failed");
+
+      const data = await res.json();
+      return data.meals ? data.meals[0] : null;
+    }
+
+    function splitInstructionsToSteps(instructions) {
+      if (!instructions) return [];
+
+      const raw = instructions
+        .replace(/\r/g, "")
+        .split(/\n|\. /g)
+        .map(s => s.trim())
+        .filter(s => s.length > 6);
+
+      return raw.map(s => s.endsWith(".") ? s : s + ".");
+    }
+
+    async function loadRecipeFromAPI(recipeName) {
+      try {
+        enableControls(false);
+
+        setStatus("Loading recipe...", `Searching for "${recipeName}"`);
+        setMicUI(voiceOn ? "listening" : "off");
+
+        const meal = await fetchRecipeFromAPI(recipeName);
+
+        if (!meal) {
+          setStatus("Not found ❌", "Try another recipe name like pasta, chicken, soup.");
+          speakText("Sorry. I could not find that recipe. Please try another name.");
+          return;
+        }
+
+        currentRecipeName = meal.strMeal;
+        currentSteps = splitInstructionsToSteps(meal.strInstructions);
+        currentStepIndex = 0;
+
+        document.getElementById("recipeTitle").textContent = currentRecipeName;
+        document.getElementById("recipeMeta").textContent =
+          "Recipe loaded from TheMealDB. Use buttons or voice commands.";
+
+        if (!currentSteps.length) {
+          setStatus("No steps found", "This recipe has missing instructions.");
+          speakText("Recipe loaded, but the instructions were missing.");
+          return;
+        }
+
+        enableControls(true);
+
+        setStatus("Recipe loaded ✅", "Starting step 1.");
+        speakText(`Loaded ${currentRecipeName}. Starting step one.`);
+        setTimeout(updateStepUI, 1100);
+
+      } catch (err) {
+        console.error(err);
+        setStatus("Error ❌", "Could not load recipe. Check your internet.");
+        speakText("There was an error loading the recipe.");
+      }
+    }
+
+    // -----------------------------
+    // SEARCH INPUT
+    // -----------------------------
+    function searchRecipe() {
+      const val = document.getElementById("searchInput").value.trim();
+      if (!val) {
+        setStatus("Type something", "Example: pasta, biryani, soup");
+        return;
+      }
+      loadRecipeFromAPI(val);
+    }
+
+    // Press Enter to search (HCI improvement)
+    document.getElementById("searchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") searchRecipe();
+    });
+
+    // -----------------------------
+    // VOICE RECOGNITION
+    // -----------------------------
+    function initRecognition() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+      if (!SpeechRecognition) {
+        alert("Speech Recognition not supported. Use Google Chrome.");
+        return null;
+      }
+
+      const rec = new SpeechRecognition();
+      rec.lang = "en-IN";
+      rec.continuous = false;
+      rec.interimResults = false;
+
+      rec.onstart = () => {
+        isListening = true;
+        setMicUI("listening");
+        setStatus("Listening", "Say: load pasta, next, previous, repeat, stop.");
+      };
+
+      rec.onresult = (event) => {
+        const transcript = event.results[0][0].transcript.toLowerCase().trim();
+        setStatus("Heard ✅", transcript);
+        handleVoiceCommand(transcript);
+      };
+
+      rec.onerror = () => {
+        setStatus("Voice error", "Try again or use buttons.");
+      };
+
+      rec.onend = () => {
+        isListening = false;
+
+        // Auto restart for continuous hands-free experience
+        if (voiceOn && !isSpeaking) {
+          try { rec.start(); } catch (e) {}
+        }
+      };
+
+      return rec;
+    }
+
+    function toggleVoice() {
+      if (!recognition) recognition = initRecognition();
+      if (!recognition) return;
+
+      voiceOn = !voiceOn;
+
+      if (voiceOn) {
+        setStatus("Voice ON 🎤", "Say: load pasta");
+        speakText("Voice mode on. Say load and a recipe name.");
+        try { recognition.start(); } catch (e) {}
+      } else {
+        setStatus("Voice OFF", "You can still use buttons and search.");
+        setMicUI("off");
+        recognition.stop();
+      }
+    }
+
+    // -----------------------------
+    // COMMAND PARSER
+    // -----------------------------
+    function handleVoiceCommand(cmd) {
+      if (cmd.includes("stop")) {
+        stopSpeaking();
+        return;
+      }
+
+      if (cmd.includes("next")) return nextStep();
+      if (cmd.includes("previous") || cmd.includes("back")) return prevStep();
+      if (cmd.includes("repeat")) return repeatStep();
+
+      // load / search / open / start
+      const loadWords = ["load", "search", "open", "start"];
+      for (const w of loadWords) {
+        if (cmd.startsWith(w + " ")) {
+          const recipe = cmd.replace(w, "").trim();
+          if (recipe.length > 0) {
+            loadRecipeFromAPI(recipe);
+            return;
+          }
+        }
+      }
+
+      // If user just says "pasta"
+      if (cmd.split(" ").length <= 3) {
+        loadRecipeFromAPI(cmd);
+        return;
+      }
+
+      speakText("Sorry, I didn't understand. Say load pasta, next, previous, repeat, or stop.");
+    }
+  </script>
+
+</body>
+</html>
